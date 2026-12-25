@@ -219,7 +219,19 @@ static void search(void) {
     printf("search hits=%d, see " LOGS "/found.txt\n", hits);
 }
 
+/* on-screen popup on the PS5; does nothing extra on a PC */
+static void notify(const char *msg) {
+    puts(msg);
+#ifdef __PROSPERO__
+    int sceKernelSendNotificationRequest(int, void *, size_t, int);
+    static struct { char pad[45]; char message[3075]; } req;
+    snprintf(req.message, sizeof req.message, "%s", msg);
+    sceKernelSendNotificationRequest(0, &req, sizeof req, 0);
+#endif
+}
+
 int main(void) {
+    notify("2K27 loader started");
     mkdir(ROOT, 0777);
     FILE *f = fopen(ROOT "/target.txt", "r");
     if (f) {
@@ -229,7 +241,7 @@ int main(void) {
     struct stat st;
     if (!*target || stat(target, &st) || !S_ISDIR(st.st_mode)) {
         search();
-        printf("put your game folder path in " ROOT "/target.txt (got '%s')\n", target);
+        notify("2K27: set " ROOT "/target.txt. Check " LOGS "/found.txt");
         return 1;
     }
     if (!access(ROOT "/restore", F_OK)) {
@@ -243,6 +255,8 @@ int main(void) {
     if (join(mods, target, "mods") || stat(mods, &st) || !S_ISDIR(st.st_mode)) search();
     probe();
     int bad = report();
-    printf("done=%d failed=%d logs=%s\n", done, failed, LOGS);
+    char msg[128];
+    snprintf(msg, sizeof msg, "2K27 finished: done=%d failed=%d log_error=%d", done, failed, bad != 0);
+    notify(msg);
     return bad || failed;
 }
